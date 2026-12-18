@@ -266,7 +266,7 @@ async function build() {
       ["上機結果回報", "人燒錄、上機、存序列埠輸出，交給 LLM 讀；LLM 提出原因和修改"],
     ], X0, 1.75, CW, 2.55);
     card(s, X0, 4.6, CW, 1.5, "工具",
-      "Claude 網頁對話（聲全：四版藍圖、SVG 圖、Excel）；Claude Code（彥璋：設計文件、模擬、所有韌體、紀錄整理）；Arduino-ESP32、FreeRTOS、esp32-camera；Python 模擬；OpenCV 校正鏡頭；Git、GitHub",
+      "Claude 網頁對話（聲全：四版藍圖、SVG 圖、Excel）；Claude Code（彥璋：設計文件、模擬、所有韌體、紀錄整理）；Arduino-ESP32、ArduinoCLI、esp32-camera；Python 模擬；OpenCV 校正鏡頭；Git、GitHub",
       { size: 14 });
   }
 
@@ -306,6 +306,48 @@ async function build() {
     });
     T(s, "紅框：第 4 版 11/6 併進設計文件，之後的程式照它寫。圖 G0、G2／G3、資料流、FreeRTOS 任務都來自這一版。",
       { x: X0, y: 5.65, w: CW, h: 0.6, fontSize: 15, color: MUTED });
+  }
+
+  // 5b soldering with the LLM
+  {
+    const s = chapter(3, "焊接和組裝：拍照問 LLM，一步一步焊", "11/26～11/29 聲全焊線束 R、兩塊驅動板的馬達跳線、主控的分壓線；LLM 只看得到照片，看不到實物");
+    const flow = [
+      ["先問進度", "請 LLM 讀實作紀錄網頁，說明焊到哪、下一步做什麼"],
+      ["拍照問位置", "「W,c8 是在哪裡？」→ LLM 在人拍的照片上圈出孔位"],
+      ["焊完照清單量", "LLM 列出要嗶、不能嗶的點，人用三用電表量完回報"],
+      ["寫回紀錄", "LLM 更新網頁進度表，事後用 Claude Code 寫回 repo；11/30 彥璋照紀錄接手"],
+    ];
+    flow.forEach(([h, b], k) => {
+      const y = 1.75 + k * 0.98;
+      s.addShape(pres.shapes.RECTANGLE, { x: X0, y, w: 7.3, h: 0.85, fill: { color: CARD }, line: { color: CARD, width: 0.75 } });
+      s.addShape(pres.shapes.OVAL, { x: X0 + 0.18, y: y + 0.17, w: 0.5, h: 0.5, fill: { color: RED }, line: { color: RED } });
+      T(s, String(k + 1), { x: X0 + 0.18, y: y + 0.17, w: 0.5, h: 0.5, fontSize: 16, bold: true, color: WHITE, align: "center", valign: "middle" });
+      T(s, h, { x: X0 + 0.85, y: y + 0.08, w: 2.0, h: 0.7, fontSize: 16, bold: true, valign: "middle" });
+      T(s, b, { x: X0 + 2.85, y: y + 0.08, w: 4.3, h: 0.7, fontSize: 13, color: MUTED, valign: "middle" });
+    });
+    stat(s, X0, 5.7, 2.3, 1.3, "約 140", "則提問", null, NAVY, 26);
+    stat(s, X0 + 2.5, 5.7, 2.3, 1.3, "約 40", "張照片", null, NAVY, 26);
+    stat(s, X0 + 5.0, 5.7, 2.3, 1.3, "約 20", "張標註圖、接線圖", null, NAVY, 26);
+    await photo(s, path.join(ROOT, "photos", "2026-11-28_driver_r_blue_wires.jpg"), 8.2, 1.75, 4.53, 4.55);
+    caption(s, "LLM 在驅動板 R 的照片上標出藍線要穿的孔（11/28）", 8.2, 6.35, 4.53);
+    caption(s, "左下的數字依對話紀錄估計，不是精確值", 8.2, 6.67, 4.53);
+  }
+
+  // 5c LLM mistakes while soldering
+  {
+    const s = chapter(3, "焊接時 LLM 出的 6 個錯，多半要人看實物才發現", "LLM 看不到實物；它給的量測方法也可能錯，安全提醒沒有變成固定的檢查清單");
+    table(s, [
+      ["#", "錯誤", "誰發現", "處理"],
+      ["1", "教確認 TB6612 有沒有插反：模組插著量，兩個方向都會嗶", "聲全（「都會逼逼叫」）", "改成拔掉模組量"],
+      ["2", "說主控 18,P 的分壓線另一端接驅動板 L 的 VM", "LLM 查設計文件", "改成開關後的分線點"],
+      ["3", "電源走線圖把電池盒畫在底板中間", "聲全", "照設計文件圖 H 重畫"],
+      ["4", "馬達還沒接，主控板就記成「完成」", "聲全", "改成「板上焊完」"],
+      ["5", "照自己列的步驟記兩塊驅動板各 2 條黑線，實際各 1 條", "彥璋（11/30 看板子）", "更正紀錄，板外三條併接"],
+      [{ text: "6", color: RED, bold: true }, { text: "只在焊 18 AWG 時提醒 VM、VCC 相鄰，量電壓時沒提醒", color: RED },
+       { text: "11/30 量 VM 時冒煙，主控 3V3 短路（推測）", color: RED }, { text: "改量 18 AWG 焊點，寫進 CLAUDE.md", color: RED }],
+    ], X0, 1.75, CW, [0.5, 5.6, 3.1, 2.93], { size: 13, rowH: 0.6 });
+    T(s, "做得到的：在人拍的照片上直接標孔位、每一步都有量測項目、照片看不清楚就請人用電表確認；偏離設計的地方（黑線改焊右排 GND、藍線每塊板一條）當場寫進紀錄。",
+      { x: X0, y: 6.1, w: CW, h: 0.8, fontSize: 14, bold: true, color: NAVY });
   }
 
   // 6 requirements
