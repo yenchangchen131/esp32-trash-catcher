@@ -1,6 +1,7 @@
 // 純 LLM 版的簡報：report/finalSlide_trashCan_LLM.pptx
 //
 // 內容照 report/finalReport_trashCan_LLM.md，改報告時這裡也要跟著改。
+// 參考影片的截圖和 GIF 在 report/reference_video/（README.md 有時間點）。
 // 需要 npm 套件 pptxgenjs、sharp（SVG 圖轉 PNG）。在任一個資料夾 `npm install pptxgenjs sharp`，再
 //   NODE_PATH=<那個資料夾>/node_modules node tools/build_llm_slides.js
 const fs = require("fs");
@@ -98,6 +99,27 @@ async function image(s, file, x, y, w, h) {
   if (ih > h) { ih = h; iw = h * p.ar; }
   s.addImage({ data: p.data, x: x + (w - iw) / 2, y: y + (h - ih) / 2, w: iw, h: ih });
 }
+// GIF/JPG kept as is (GIF stays animated); fit inside the box, centered
+async function photo(s, file, x, y, w, h) {
+  const m = await sharp(file).metadata();
+  const ar = m.width / (m.pageHeight || m.height);
+  let iw = w, ih = w / ar;
+  if (ih > h) { ih = h; iw = h * ar; }
+  s.addImage({ path: file, x: x + (w - iw) / 2, y: y + (h - ih) / 2, w: iw, h: ih });
+}
+const REF = n => path.join(ROOT, "report", "reference_video", n);
+
+// storyline: chapter tag and progress strip at the top right
+const CHAPTERS = ["起點", "逆向工程 REA", "純 LLM 的做法", "LLM 產生的設計和程式", "驗證", "比較與結論"];
+function tag(s, ch) {
+  T(s, "①②③④⑤⑥"[ch - 1] + " " + CHAPTERS[ch - 1], { x: 6.6, y: 0.07, w: 3.75, h: 0.3, fontSize: 11, bold: true,
+    color: RED, align: "right", valign: "middle" });
+  for (let k = 0; k < 6; k++)
+    s.addShape(pres.shapes.RECTANGLE, { x: 10.5 + k * 0.37, y: 0.18, w: 0.3, h: 0.08, line: { type: "none" },
+      fill: { color: k + 1 === ch ? RED : (k + 1 < ch ? "9FB3CF" : LINE) } });
+}
+function chapter(ch, title, sub) { const s = slide(title, sub); tag(s, ch); return s; }
+
 const caption = (s, text, x, y, w) => T(s, text, { x, y, w, h: 0.32, fontSize: 12, color: MUTED });
 
 function steps(s, items, x, y, w, h) {
@@ -127,9 +149,103 @@ async function build() {
     caption(s, "LLM 畫的主控 G0（第 4 版藍圖，11/5）", 6.9, 6.45, 5.9);
   }
 
+  // agenda
+  {
+    const s = slide("報告的故事線", "從一支影片開始：先拆解別人的作品，再看純 LLM 怎麼把它做出來，最後和 MIAT 版比較");
+    const items = [
+      ["起點", "何同學（HTX Studio）的自動接垃圾桶影片，訂下要重現的行為"],
+      ["逆向工程 REA", "從影片判讀它的鏡頭和輪子，用 LLM 寫的模擬決定怎麼改"],
+      ["純 LLM 的做法", "一句話換一份藍圖，36 天、4 版藍圖、247 個 commit"],
+      ["LLM 產生的設計和程式", "IDEF0、GRAFCET 草稿和程式各自由 LLM 產生"],
+      ["驗證", "四項驗收過關、試接 10 次接到 7 次、11 個問題"],
+      ["比較與結論", "和 MIAT 版用同一組評估參數比較，再談分工"],
+    ];
+    items.forEach(([h, b], k) => {
+      const x = X0 + (k % 3) * 4.1, y = 1.75 + Math.floor(k / 3) * 2.55;
+      s.addShape(pres.shapes.RECTANGLE, { x, y, w: 3.85, h: 2.3, fill: { color: CARD }, line: { color: CARD } });
+      s.addShape(pres.shapes.OVAL, { x: x + 0.22, y: y + 0.22, w: 0.55, h: 0.55, fill: { color: RED }, line: { color: RED } });
+      T(s, String(k + 1), { x: x + 0.22, y: y + 0.22, w: 0.55, h: 0.55, fontSize: 18, bold: true, color: WHITE, align: "center", valign: "middle" });
+      T(s, h, { x: x + 0.95, y: y + 0.22, w: 2.75, h: 0.55, fontSize: 19, bold: true, color: NAVY, valign: "middle" });
+      T(s, b, { x: x + 0.22, y: y + 0.98, w: 3.4, h: 1.25, fontSize: 15, valign: "top" });
+    });
+  }
+
+  // origin: the reference video
+  {
+    const s = chapter(1, "起點：何同學的自動接垃圾桶", "HTX Studio 2025 年 7 月的影片：垃圾丟出去，桶子自己移過去接住");
+    await photo(s, REF("ref_catch_low_angle.gif"), X0, 1.6, 6.9, 3.9);
+    caption(s, "參考影片 1:13，邊走邊丟橘子皮，桶子移過去接住（截自影片，放慢 1.5 倍）", X0, 5.6, 6.9);
+    card(s, 7.8, 1.6, 4.93, 2.2, "影片裡看得到的",
+      "• 有人丟垃圾，桶子在垃圾飛行時移動\n• 落地前移到落點下方接住\n• 沒有公開程式碼、電路和接住率", { size: 15 });
+    card(s, 7.8, 4.0, 4.93, 2.2, "我們的問題",
+      "只有影片可以看，能不能用課堂的 ESP32-S3 和約 NT$4,700 的零件，重現「看到、預測、移過去接」？",
+      { size: 15, border: RED, headColor: RED });
+    T(s, "兩份報告的起點相同：先做逆向工程（REA），再分成純 LLM 和 MIAT 兩條路。",
+      { x: X0, y: 6.3, w: CW, h: 0.5, fontSize: 17, bold: true, color: NAVY });
+  }
+
+  // REA: what the video shows
+  {
+    const s = chapter(2, "REA：從影片判讀它怎麼看、怎麼算、怎麼動", "逐段看影片，只記畫面看得到或旁白有說的；時間是影片的時間點");
+    const cols = [
+      ["輸入：鏡頭", "ref_upward_camera_mount_46s.jpg", "桶口內壁上緣 1 顆朝上的廣角鏡頭，3D 列印支架固定（0:46）"],
+      ["處理：辨識和預測", "ref_detection_tracking.gif", "自己訓練的辨識模型框出瓶子，邊飛邊畫出拋物線（0:47～0:51）"],
+      ["輸出：底盤", "ref_swerve_chassis_28s.jpg", "桶底 3 個舵輪、120° 排列；旁白說「加了三個舵輪」（0:28）"],
+    ];
+    for (let k = 0; k < 3; k++) {
+      const [h, f, c] = cols[k], x = X0 + k * 4.1;
+      s.addShape(pres.shapes.RECTANGLE, { x, y: 1.6, w: 3.85, h: 4.15, fill: { color: CARD }, line: { color: CARD } });
+      T(s, h, { x: x + 0.2, y: 1.72, w: 3.45, h: 0.45, fontSize: 17, bold: true, color: NAVY, valign: "middle" });
+      await photo(s, REF(f), x + 0.2, 2.25, 3.45, 1.95);
+      T(s, c, { x: x + 0.2, y: 4.35, w: 3.45, h: 1.3, fontSize: 14, valign: "top" });
+    }
+    card(s, X0, 5.95, CW, 0.95, null,
+      "看不出來的不猜：運算在哪片板子、單顆鏡頭怎麼估高度、接住率多少，影片都沒交代，改請 LLM 寫模擬比較（11/4）。",
+      { size: 15, color: MUTED });
+  }
+
+  // REA: camera placement
+  {
+    const s = chapter(2, "REA：鏡頭要朝上 1 顆，還是朝丟的人 2 顆？", "原作的鏡頭只看得到桶子上方：垃圾要飛過桶頂才看得到，看到時已經快落地");
+    await photo(s, REF("ref_bucket_fov_48s.jpg"), X0, 1.6, 5.9, 3.32);
+    caption(s, "0:48 原片字幕：鏡頭視野外看不到，所以垃圾必須扔過桶頂", X0, 5.0, 5.9);
+    table(s, [
+      ["鏡頭擺法（模擬，8.6 cm 的球）", "30～40 cm 接住率"],
+      ["1 台魚眼朝上（原作的擺法），用球的大小推距離", "62%"],
+      ["1 台魚眼朝丟的人，用球的大小推距離", "60%"],
+      ["2 台都換 160° 魚眼", "80%"],
+      [{ text: "2 台一般鏡頭朝丟的人（採用）", color: RED, bold: true }, { text: "85%", color: RED, bold: true }],
+    ], 6.8, 1.6, 5.93, [4.33, 1.6], { size: 14, rowH: 0.55 });
+    caption(s, "LLM 寫的 sim/sim_fisheye.py，落點離原位 30～40 cm，每格 600 次", 6.8, 4.45, 5.93);
+    card(s, 6.8, 4.95, 5.93, 1.95, "結果",
+      "兩片 XIAO ESP32S3 Sense 朝丟的人、上仰 40°，出手後約 0.11 s 就能開始預測。數字是模擬值，不是量測。", { size: 15 });
+  }
+
+  // REA: wheels
+  {
+    const s = chapter(2, "REA：輪子要用舵輪，還是麥克納姆輪？", "原作桶底 3 個舵輪：每個輪子先轉向再出力，任何方向都用得到全部的抓地力");
+    await photo(s, REF("ref_swerve_chassis_28s.jpg"), X0, 1.6, 2.9, 1.63);
+    await photo(s, REF("ref_swerve_wheel_closeup_29s.jpg"), 3.6, 1.6, 2.9, 1.63);
+    caption(s, "0:28 桶底 3 個舵輪；0:29 單顆舵輪是一般滾輪裝在轉向座上", X0, 3.3, 5.9);
+    card(s, X0, 3.85, 5.9, 3.05, "結果",
+      "舵輪要多 4 顆舵機、降壓模組、軸承和支架，底板要重做，約多 NT$700～2,000。加紙板漏斗後兩者差不多，所以用 4 個 80 mm 麥克納姆輪加 399 轉馬達。",
+      { size: 15 });
+    table(s, [
+      ["底盤（模擬）", "30～40 cm", "40～50 cm"],
+      ["舵輪 4 組，270° 舵機", "90%", "67%"],
+      [{ text: "麥克納姆輪，399 轉（採用）", color: RED, bold: true }, { text: "88%", color: RED, bold: true }, { text: "59%", color: RED, bold: true }],
+      ["舵輪 4 組＋漏斗", "96%", "81%"],
+      [{ text: "麥克納姆輪 399 轉＋漏斗", color: RED, bold: true }, { text: "96%", color: RED, bold: true }, { text: "77%", color: RED, bold: true }],
+    ], 6.8, 1.6, 5.93, [3.33, 1.3, 1.3], { size: 14, rowH: 0.55 });
+    caption(s, "LLM 寫的 sim/sim_swerve.py；模擬比的是 4 組舵輪，原作是 3 組", 6.8, 4.5, 5.93);
+    card(s, 6.8, 5.15, 5.93, 1.75, null,
+      "REA 的結果：保留「看到飛行中的垃圾、預測落點、移過去接」，看的方式和底盤換成課堂預算做得到的版本。接下來的設計和程式都由 LLM 產生。",
+      { size: 15, color: NAVY });
+  }
+
   // 2 two reports
   {
-    const s = slide("兩份報告是同一台車的前後兩段", "純 LLM 這段做出能動的車；圖和程式對不上，12 月 8 日改用 MIAT 方法");
+    const s = chapter(3, "兩份報告是同一台車的前後兩段", "純 LLM 這段做出能動的車；圖和程式對不上，12 月 8 日改用 MIAT 方法");
     card(s, X0, 1.75, 5.9, 3.0, "純 LLM 生成（本報告）　11/2～12/7",
       "• 和 LLM 討論產生藍圖和設計文件\n• IDEF0、GRAFCET 是 LLM 畫的草稿，是藍圖的一部分\n• LLM 依設計文件直接寫程式，沒有規定程式怎麼對應 GRAFCET\n• 人提問、選方案、焊接、上機量測、回報結果",
       { fill: CARD, border: RED, headColor: RED, size: 15 });
@@ -142,7 +258,7 @@ async function build() {
 
   // 3 method
   {
-    const s = slide("純 LLM 的做法：一句話換一份完整結果", "系統怎麼切、程式怎麼寫，都由 LLM 決定；對不對看上機結果");
+    const s = chapter(3, "純 LLM 的做法：一句話換一份完整結果", "系統怎麼切、程式怎麼寫，都由 LLM 決定；對不對看上機結果");
     steps(s, [
       ["討論產生藍圖", "「幫我根據這份清單做一份藍圖」→ 硬體、預算、架構、資料流、狀態機、FreeRTOS 任務、腳位、通訊格式、SVG 圖"],
       ["藍圖裡有草稿", "課程要求 IDEF0 和 GRAFCET，設計文件第 6 節就有 LLM 畫的草稿，和其他章節一起產生"],
@@ -156,7 +272,7 @@ async function build() {
 
   // 4 timeline
   {
-    const s = slide("36 天：從討論到能接罐子的車", "247 個 commit，其中 238 個掛 Co-Authored-By: Claude");
+    const s = chapter(3, "36 天：從討論到能接罐子的車", "247 個 commit，其中 238 個掛 Co-Authored-By: Claude");
     table(s, [
       ["日期", "誰", "做了什麼", "產出"],
       ["11/2～11/5", "聲全", "網頁版 Claude 對話，34 則提問", "第 1～4 版藍圖、32 張 SVG、2 份 Excel"],
@@ -171,7 +287,7 @@ async function build() {
 
   // 5 four blueprints
   {
-    const s = slide("網頁版藍圖改了 4 版，預算從 NT$21,000 降到 4,528", "每一版都是聲全對上一版提出一個問題後，LLM 整份重寫");
+    const s = chapter(3, "網頁版藍圖改了 4 版，預算從 NT$21,000 降到 4,528", "每一版都是聲全對上一版提出一個問題後，LLM 整份重寫");
     const v = [
       ["第 1 版　11/2", "NT$21,000", "樹莓派 5＋120 fps 相機、24 V 行星馬達、6S 電池、鋁擠車架"],
       ["第 2 版　11/3", "NT$5,500", "「為什麼這要這麼貴？」→ 1 片 XIAO 看球的大小估距離、3 輪全向輪"],
@@ -194,7 +310,7 @@ async function build() {
 
   // 6 requirements
   {
-    const s = slide("規格和驗收條件：LLM 從物理和模擬推出來", "罐子飛行約 0.75～0.95 s，扣掉延遲，剩下的時間能移多遠；每一關沒過就不往下做");
+    const s = chapter(4, "規格和驗收條件：LLM 從物理和模擬推出來", "罐子飛行約 0.75～0.95 s，扣掉延遲，剩下的時間能移多遠；每一關沒過就不往下做");
     table(s, [
       ["測試", "怎麼做", "驗收"],
       ["幀率", "240×176 量實際每秒張數", "≥ 25 fps"],
@@ -212,7 +328,7 @@ async function build() {
 
   // 7 architecture
   {
-    const s = slide("系統架構：兩片 XIAO 看，主控算落點和控制", "所有東西都在車上，有線 UART；無線偶爾延遲 50～100 ms，不用");
+    const s = chapter(4, "系統架構：兩片 XIAO 看，主控算落點和控制", "所有東西都在車上，有線 UART；無線偶爾延遲 50～100 ms，不用");
     await image(s, FIG("final_05_dataflow.svg"), X0, 1.6, 7.6, 5.0);
     caption(s, "第 4 版藍圖的軟體資料流", X0, 6.65, 7.6);
     table(s, [
@@ -228,7 +344,7 @@ async function build() {
 
   // 8 IDEF0 draft
   {
-    const s = slide("IDEF0 草稿：LLM 寫的一張表，沒有畫成圖", "設計文件第 6.1 節（11/6）；只有 A2 再往下分");
+    const s = chapter(4, "IDEF0 草稿：LLM 寫的一張表，沒有畫成圖", "設計文件第 6.1 節（11/6）；只有 A2 再往下分");
     table(s, [
       ["編號", "功能", "主要輸入 → 輸出", "機構", "12/7 程式"],
       ["A1", "偵測球的位置", "影像 → 時間戳與影像座標", "2 片 XIAO", "有"],
@@ -244,7 +360,7 @@ async function build() {
 
   // 9 GRAFCET draft
   {
-    const s = slide("GRAFCET 草稿：6 張圖，畫出來的有 3 張", "設計文件第 6.2 節（11/6）");
+    const s = chapter(4, "GRAFCET 草稿：6 張圖，畫出來的有 3 張", "設計文件第 6.2 節（11/6）");
     await image(s, FIG("final_07_g2_g3.svg"), X0, 1.55, 6.3, 4.85);
     caption(s, "第 4 版藍圖的 G2 落點預測和 G3 移動控制", X0, 6.45, 6.3);
     table(s, [
@@ -261,7 +377,7 @@ async function build() {
 
   // 10 firmware architecture
   {
-    const s = slide("韌體架構：藍圖 4 個任務，程式寫成 3 個", "藍圖寫 ESP-IDF；LLM 寫程式時用 Arduino-ESP32");
+    const s = chapter(4, "韌體架構：藍圖 4 個任務，程式寫成 3 個", "藍圖寫 ESP-IDF；LLM 寫程式時用 Arduino-ESP32");
     await image(s, FIG("final_08_freertos.svg"), X0, 1.55, 7.0, 5.0);
     caption(s, "第 4 版藍圖的主控 FreeRTOS 任務", X0, 6.6, 7.0);
     table(s, [
@@ -276,7 +392,7 @@ async function build() {
 
   // 11 programs
   {
-    const s = slide("程式：測試程式一步一步長成整合程式", "全部由 Claude（Claude Code）依設計文件寫；本報告用 12/7 的版本（commit 096d969）");
+    const s = chapter(4, "程式：測試程式一步一步長成整合程式", "全部由 Claude（Claude Code）依設計文件寫；本報告用 12/7 的版本（commit 096d969）");
     table(s, [
       ["程式", "第一次 commit", "量什麼"],
       ["fps_test", "11/10（11/9 量）", "每秒張數（E02）"],
@@ -294,7 +410,7 @@ async function build() {
 
   // 12 G0 code
   {
-    const s = slide("G0：照步驟旗標寫，7 步有 6 步對得上", "設計文件要求「G0 照前面作業的寫法」，LLM 就照這個寫");
+    const s = chapter(4, "G0：照步驟旗標寫，7 步有 6 步對得上", "設計文件要求「G0 照前面作業的寫法」，LLM 就照這個寫");
     code(s, "enum { X0_INIT, X1_IDLE, X2_CATCH,\n       X3_JUDGE, X4_HOME, X5_STOP, NSTEP };\nstatic bool X[NSTEP] = {true};\n\nstatic bool t12() {\n  return X[X1_IDLE] && (btnShort || reqCatch)\n         && startBlock() == \"\"; }\nstatic bool t23() {\n  return X[X2_CATCH] && throwEnded && lastThrow.fitted; }\n\n  } else if (t42()) {      // 轉換的分支裡直接做動作\n    stopDrive();\n    zeroOdometry();\n    armed = true;\n    go(X4_HOME, X2_CATCH);",
       X0, 1.75, 7.3, 4.9, 13);
     caption(s, "car.ino 節錄，中文註解是本報告加的", X0, 6.7, 7.3);
@@ -305,7 +421,7 @@ async function build() {
 
   // 13 G2/G3 code
   {
-    const s = slide("落點和移動：沒有照 GRAFCET 寫", "G2、G3 在程式裡沒有步驟，用一個布林值和幾個函式完成");
+    const s = chapter(4, "落點和移動：沒有照 GRAFCET 寫", "G2、G3 在程式裡沒有步驟，用一個布林值和幾個函式完成");
     code(s, "static void onSeen(int ci, int64_t captureUs,\n                   float u, float v) {\n  if (!inThrow) {\n    ...\n    inThrow = true;          // 一個丟擲開始\n  }\n  ...\n  fit::Result r = pf.solve();\n  if (armed && !lastIgnored) {  // 只有接球中才出發\n    setGoal(gx, gy);\n    goalFresh = true;\n  }\n}",
       X0, 1.75, 7.3, 4.2, 14);
     caption(s, "vision.h 節錄，中文註解是本報告加的", X0, 6.0, 7.3);
@@ -319,7 +435,7 @@ async function build() {
 
   // 14 chart vs code
   {
-    const s = slide("圖和程式：6 張 GRAFCET 只有 1 張照步驟寫進程式", "圖和程式各自由 LLM 產生，中間沒有規則連起來，只能讀程式判斷");
+    const s = chapter(4, "圖和程式：6 張 GRAFCET 只有 1 張照步驟寫進程式", "圖和程式各自由 LLM 產生，中間沒有規則連起來，只能讀程式判斷");
     table(s, [
       ["草稿", "12/7 程式裡", "對得上"],
       ["G0 的 7 步", "X0～X5 六個旗標，沒有 WAIT_CAL", "6／7 步"],
@@ -336,7 +452,7 @@ async function build() {
 
   // 15 measurements
   {
-    const s = slide("元件和模組：四項驗收都過關", "都是上機量測；沒有在電腦上模擬控制器");
+    const s = chapter(5, "元件和模組：四項驗收都過關", "都是上機量測；沒有在電腦上模擬控制器");
     const st = [
       ["29.6 fps", "拍照速度", "門檻 ≥ 25 fps（E02）"],
       ["28 ms", "拍下到主控收到", "門檻 ≤ 60 ms；Δ 約 19 ms（E06）"],
@@ -356,7 +472,7 @@ async function build() {
 
   // 16 whole car
   {
-    const s = slide("整機：12/7 試接 10 次接到 7 次，只確認流程能跑", "次數是人數的，丟的位置和落點距離都沒記，不當作接住率");
+    const s = chapter(5, "整機：12/7 試接 10 次接到 7 次，只確認流程能跑", "次數是人數的，丟的位置和落點距離都沒記，不當作接住率");
     const ev = [
       ["12/2", "第一次上車", "一輪 CATCHING → JUDGE → HOMING 跑得完，但車子每次往後退 60 cm：程式的鏡頭模型還是平放 0°、相距 30 cm，設計文件 11/16 已經改了"],
       ["12/3", "查鏡像、第一次試接", "兩台畫面左右鏡像，主控翻回來；鏡頭位置改用捲尺量的值。車子會朝罐子動，差一點沒接到，起步打滑"],
@@ -375,7 +491,7 @@ async function build() {
 
   // 17 problems
   {
-    const s = slide("11 個問題，6 個是圖、文件和程式之間的落差", "前 5 個出在網頁版藍圖，後 6 個出在程式和上機");
+    const s = chapter(5, "11 個問題，6 個是圖、文件和程式之間的落差", "前 5 個出在網頁版藍圖，後 6 個出在程式和上機");
     stat(s, X0, 1.75, 2.6, 1.6, "5", "藍圖的問題", null);
     stat(s, X0, 3.55, 2.6, 1.6, "6", "圖、文件、程式的落差", null, RED);
     T(s, "藍圖：沒先問預算（第 1 版 NT$21,000）、斜向出力算錯、腳位數判斷過保守、誤判保護板接法、簡體字和錯字",
@@ -393,25 +509,41 @@ async function build() {
       { x: 3.5, y: 6.15, w: 9.23, h: 0.5, fontSize: 14, bold: true, color: NAVY });
   }
 
-  // 18 vs MIAT
+  // 18 quantitative comparison
   {
-    const s = slide("和 MIAT 版的程式對照", "同一台車、同樣的硬體；12/9 也重拍了內參、加了自動曝光，接住次數不能只歸給方法");
+    const s = chapter(6, "定量比較：用 AI 訂的評估參數", "請 Claude 依課程要求訂出可以從儲存庫數出來的參數；數字來自 Git 紀錄、程式和實驗紀錄");
+    const R = t => ({ text: t, color: RED, bold: true }), G = t => ({ text: t, color: NAVY, bold: true });
     table(s, [
-      ["項目", "純 LLM 版（12/7）", "MIAT 版（12/9）"],
-      ["程式怎麼來", "LLM 依設計文件直接寫", "LLM 依 GRAFCET 照合成規則寫，人逐條對照圖審查"],
-      ["照步驟旗標寫的圖", { text: "1 張（G0）", color: RED }, "4 張（G0、Grafcet1～3）"],
-      ["控制器和 datapath", "混在一起，部分動作寫在轉換分支裡", "控制器在 g0.h、g2.h、g1.h；條件和動作是獨立函式"],
-      ["上車前的驗證", { text: "沒有，直接上車", color: RED }, "電腦模擬 12 個情境"],
-      ["程式行數", "主控 1,722、XIAO 1,047", "主控 2,107、XIAO 1,252（不含 347 行模擬程式）"],
-      ["什麼時候追蹤丟擲", "一直追蹤", "只在接球中"],
-      ["誤觸發", "12/7 記到 68 次「丟擲」", "E14 24 次裡 14 次；E15 14 次裡 4 次"],
-      ["接住", "10 次接到 7 次（E13，人數的）", "各 10 次：7、9、9 次（E14～E16）"],
-    ], X0, 1.75, CW, [2.8, 4.3, 5.03], { size: 14, rowH: 0.54 });
+      ["評估參數", "怎麼算", "純 LLM（12/7）", "MIAT＋LLM（12/9）"],
+      ["P1 圖和程式對得上", "GRAFCET 照步驟旗標寫進程式的張數", R("1／6 張"), G("4／4 張")],
+      ["P2 上車前驗證", "電腦模擬控制器通過的情境數", R("0"), G("12／12")],
+      ["P3 誤觸發", "主控記到的「丟擲」裡不是真的丟擲", "12/7 記到 68 次，沒對實際次數", "E14：24 次裡 14 次\nE15：14 次裡 4 次"],
+      ["P4 接住", "連續丟 10 次接到幾次", "7（E13，人數的）", "7、9、9（E14～E16）"],
+      ["P5 投入", "期間、commit 數", "36 天、247 個", "改寫 2 天、36 個"],
+      ["P6 程式規模", "主控＋XIAO 的行數", "1,722＋1,047", "2,107＋1,252（多 21%）"],
+    ], X0, 1.6, CW, [2.5, 3.93, 2.75, 2.95], { size: 14, rowH: 0.62 });
+    T(s, "P3、P4：12/9 也重拍了內參、加了自動曝光，丟法沒固定，差別不能只歸給方法。P5：MIAT 版是在純 LLM 版的車和程式上改寫，不是從零開始。",
+      { x: X0, y: 6.15, w: CW, h: 0.7, fontSize: 13, color: MUTED });
+  }
+
+  // 18b qualitative comparison
+  {
+    const s = chapter(6, "定性比較：差在程式能不能對回圖", "程式在兩種做法裡都是 LLM 寫的；差別是程式從哪裡來、怎麼檢查");
+    table(s, [
+      ["面向", "純 LLM", "MIAT＋LLM"],
+      ["可追溯", "圖和程式各自產生，要讀程式才知道對不對", "步驟編號、條件、函式名稱一致；序列埠印出的步驟可以對回圖"],
+      ["可驗證", "停止、逾時、斷線只能上車碰到才測得到", "控制器和 datapath 分開，同一份 g0.h、g2.h 接假車子先模擬"],
+      ["修改", "圖沒寫清楚的地方程式自己決定（一直追蹤丟擲）", "12/9 撿罐子被當成丟擲：改 G0 步驟 5 的一條轉換，重新模擬再上車"],
+      ["速度", "一句話換一份藍圖；12/2 一天寫出整合程式", "要先畫圖、照規則寫，程式多約 21%"],
+      ["人的角色", "提問、選方案、上機回報", "定圖、逐條對照圖審查程式"],
+    ], X0, 1.6, CW, [1.6, 5.0, 5.53], { size: 14, rowH: 0.72 });
+    T(s, "純 LLM 很快做出第一版；要能檢查、能改，需要 MIAT 把圖和程式綁在一起。這是 12/8 改用 MIAT 方法的原因。",
+      { x: X0, y: 6.15, w: CW, h: 0.7, fontSize: 16, bold: true, color: NAVY });
   }
 
   // 19 conclusion
   {
-    const s = slide("結論", "純 LLM 做出了能動的車；問題是圖和程式沒有連起來，所以 12/8 改用 MIAT 方法");
+    const s = chapter(6, "結論", "純 LLM 做出了能動的車；問題是圖和程式沒有連起來，所以 12/8 改用 MIAT 方法");
     card(s, X0, 1.75, 5.9, 3.9, "做得到的地方",
       "• 一句話換一份帶圖的藍圖，改預算時硬體、數字和圖一起更新；12/2 一天寫出整合程式、當天上車\n• 規格從物理和模擬推出來，每一關有數字，上機知道要量什麼\n• 先想到相機不同步、TB6612 電流上限、LED 量曝光延遲、FreeRTOS tick\n• 測試程式一步一步長成整合程式，四項驗收都過關",
       { size: 15, headColor: NAVY });
@@ -420,6 +552,30 @@ async function build() {
       { size: 15, headColor: RED });
     T(s, "本報告也是 LLM 寫的：內容從 Git 紀錄、設計文件、實驗紀錄和網頁版對話整理，沒有新的量測。",
       { x: X0, y: 5.95, w: CW, h: 0.5, fontSize: 14, color: MUTED });
+  }
+
+  // 20 division of work
+  {
+    const s = chapter(6, "分工：主控和驅動", "兩人共用 GitHub 儲存庫；設計、模擬、程式和紀錄的整理都由 Claude 產生");
+    card(s, X0, 1.6, 5.9, 4.4, "主控　陳彥璋　114522125",
+      "感測、運算和控制器\n• 題目；和 Claude 討論出設計文件、購買清單、接住率模擬\n• 請 Claude 寫鏡頭、找罐子、延遲、落點的測試程式和整合程式\n• 鏡頭實驗（E01～E09）、主控板焊接、整車測試",
+      { size: 15, headColor: NAVY });
+    card(s, 6.83, 1.6, 5.9, 4.4, "驅動　譚聲全　114527004",
+      "馬達、驅動板和電源\n• 網頁版 Claude 產生第 1～4 版藍圖（底盤、驅動、預算），審查設計（11/5）\n• 驅動板 L、R 的馬達跳線和編碼器 3V3 線、線束 R（11/26～11/29）\n• 電池保護板接法、量電池電壓的分壓線\n• 和彥璋協作：馬達和輪速實驗（E10～E12）、驅動板焊接（11/18 前）、馬達線和電源（11/30）",
+      { size: 15, headColor: NAVY });
+    T(s, "跨部分的支援：聲全設計攝影機座；12/3 用三用電表查出鏡頭 A 的 D3 排針沒焊並焊好。",
+      { x: X0, y: 6.25, w: CW, h: 0.5, fontSize: 15, color: MUTED });
+  }
+
+  // 21 attachments
+  {
+    const s = chapter(6, "附件：程式碼和影片", "本報告的程式是 12/7 的 commit 096d969（git checkout 096d969）");
+    card(s, X0, 1.6, 5.9, 3.6, "程式碼",
+      "• github.com/yenchangchen131/esp32-trash-catcher\n• 主控 firmware/car，XIAO firmware/trash_detect\n• 測試程式 fps_test、latency_test、catcher、motor_test、wheel_pid、base_test\n• 模擬 sim/",
+      { size: 15 });
+    card(s, 6.83, 1.6, 5.9, 3.6, "影片",
+      "• 參考作品：https://www.youtube.com/watch?v=hFZ1CsQulmw\n• 參考影片截圖：0:28、0:29 舵輪，0:46、0:48 鏡頭，0:47～0:51 辨識，1:13 接住（用 Antigravity CLI 逐段看影片挑選）\n• 12/7 試接：photos/2026-12-07_catch_5989、5991、5992.mp4",
+      { size: 15 });
   }
 
   await pres.writeFile({ fileName: OUT });

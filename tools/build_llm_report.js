@@ -4,7 +4,7 @@
 //   NODE_PATH=<那個資料夾>/node_modules node tools/build_llm_report.js
 // 只認得這份報告用到的 markdown：# 標題、## / ### 章節、段落（**粗體**、`程式`、[連結](網址)、
 // <網址>）、- 和 1. 清單、表格、```程式區塊```、![](圖)。「表 N　」開頭的行當表名，「圖 N　」
-// 開頭的行當圖說。
+// 開頭的行當圖說。圖的路徑後面加 #w=300 可以指定寬度（px，600 約等於版心寬）。
 const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
@@ -82,11 +82,13 @@ function table(rows) {
 }
 
 // ---------- images ----------
-async function image(rel) {
+// "path#w=300" sets the width in px (600 px ≈ text width)
+async function image(ref) {
+  const [rel, opt] = ref.split("#");
   const file = path.resolve(path.dirname(SRC), rel);
   const png = await sharp(fs.readFileSync(file), { density: 200 }).png().toBuffer();
   const meta = await sharp(png).metadata();
-  const wPx = 600, hPx = Math.round(meta.height * wPx / meta.width);   // 600 px ≈ text width
+  const wPx = opt && /^w=\d+$/.test(opt) ? +opt.slice(2) : 600, hPx = Math.round(meta.height * wPx / meta.width);   // 600 px ≈ text width
   return new Paragraph({
     alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 120, after: 60 },
     children: [new ImageRun({ type: "png", data: png, transformation: { width: wPx, height: hPx } })],

@@ -30,3 +30,6 @@ calibration/images/**/*.png
 
 # Uncut original videos that show faces: keep locally, never commit
 photos/*_original.MOV
+
+# Reference-video GIF that shows a face: keep locally, never commit
+report/reference_video/*_face*
