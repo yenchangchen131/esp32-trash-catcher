@@ -145,8 +145,9 @@ async function build() {
     T(s, "2026 年 11 月 2 日～12 月 7 日：藍圖、IDEF0 和 GRAFCET 草稿、所有程式都由 LLM 產生，做出能動的車；12 月 8 日起改用 MIAT 方法，寫在另一份報告",
       { x: X0, y: 3.4, w: 5.9, h: 1.0, fontSize: 13, color: MUTED });
     T(s, "組員：114522125 陳彥璋\n　　　114527004 譚聲全\n指導教授：陳慶瀚", { x: X0, y: 4.9, w: 5.5, h: 1.3, fontSize: 15 });
-    await image(s, FIG("final_06_main_state_machine.svg"), 6.9, 0.8, 5.9, 5.6);
-    caption(s, "LLM 畫的主控 G0（第 4 版藍圖，11/5）", 6.9, 6.45, 5.9);
+    await photo(s, path.join(ROOT, "photos", "2026-12-07_catch_5992_frame_15s.jpg"), 6.9, 1.85, 5.9, 3.32);
+    caption(s, "12/7 試接：手機開 LLM 寫的網頁，準備丟罐子（試接影片第 15 秒）",
+      6.9, 5.27, 5.9);
   }
 
   // agenda
