@@ -5,8 +5,12 @@
 // 只認得這份報告用到的 markdown：# 標題、## / ### 章節、段落（**粗體**、`程式`、[連結](網址)、
 // <網址>）、- 和 1. 清單、表格、```程式區塊```、![](圖)。「表 N　」開頭的行當表名，「圖 N　」
 // 開頭的行當圖說。圖的路徑後面加 #w=300 可以指定寬度（px，600 約等於版心寬）。
+// 目錄頁碼：先產生一次，用 LibreOffice（soffice）排版、pdftotext 找出每個標題在第幾頁，再寫進目錄；
+// 沒裝這兩個工具時目錄沒有頁碼，要在 Word 裡更新。Word 的分頁可能差 1 頁，交出去前要核對。
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
+const { execFileSync } = require("child_process");
 const sharp = require("sharp");
 const {
   Document, Packer, Paragraph, TextRun, ExternalHyperlink, Table, TableRow, TableCell, ImageRun,
@@ -62,6 +66,12 @@ function table(rows) {
   const want = [...Array(n)].map((_, j) => Math.min(50, Math.max(9, ...rows.map(r => len(r[j] || "")))));
   const sum = want.reduce((a, b) => a + b, 0);
   const widths = want.map(w => Math.floor(TEXT_W * w / sum));
+  // short columns get just their full width (140 DXA per half-width character plus the margins); the widest one absorbs it
+  rows[0].forEach((_, j) => {
+    const w = Math.max(...rows.map(r => len(r[j] || ""))), big = widths.indexOf(Math.max(...widths));
+    const need = 140 * w + 220;
+    if (j !== big && (w <= 3 || (w <= 13 && widths[j] < need))) { widths[big] -= need - widths[j]; widths[j] = need; }
+  });
   widths[n - 1] += TEXT_W - widths.reduce((a, b) => a + b, 0);
   return new Table({
     width: { size: TEXT_W, type: WidthType.DXA },
@@ -96,7 +106,30 @@ async function image(ref) {
 }
 
 // ---------- parse ----------
-async function build() {
+// heading -> page, from a LibreOffice rendering of the first pass; null if the tools are missing
+function headingPages(docx) {
+  const heads = fs.readFileSync(SRC, "utf8").replace(/^```[\s\S]*?^```/gm, "").split("\n")
+    .filter(l => /^###? /.test(l)).map(l => l.replace(/^#+ /, "").replace(/\s/g, ""));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llm_report_"));
+  let text;
+  try {
+    execFileSync("soffice", ["--headless", "--convert-to", "pdf", "--outdir", dir, docx], { stdio: "ignore" });
+    const pdf = path.join(dir, path.basename(docx).replace(/\.docx$/, ".pdf"));
+    text = execFileSync("pdftotext", ["-layout", pdf, "-"], { encoding: "utf8", maxBuffer: 1 << 26 });
+  } catch (e) {
+    console.warn("no soffice/pdftotext, contents left without page numbers:", e.message);
+    return null;
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const pages = text.split("\f").map(p => p.split("\n").map(l => l.replace(/\s/g, "")));
+  let from = 0;
+  return heads.map(h => {
+    const k = pages.findIndex((ls, n) => n >= from && ls.includes(h));
+    if (k < 0) throw new Error("heading not found in the PDF: " + h);
+    from = k; return k + 1;
+  });
+}
+
+async function build(pages) {
   const lines = fs.readFileSync(SRC, "utf8").split("\n");
   const body = [];
   let i = 0;
@@ -190,8 +223,15 @@ async function build() {
   const numberedStarts = [];
   lines.forEach((l, k) => { if (/^1\. /.test(l)) numberedStarts.push("num" + k); });
 
+  // pages: page number of each ## / ### heading in order, or null on the first pass
+  const pageNumbers = pages && ((tree) => {
+    const names = [...new Set(JSON.stringify(tree).match(/_Toc\w+/g) || [])];
+    if (names.length !== pages.length) throw new Error(`${names.length} heading bookmarks, ${pages.length} pages`);
+    return { bookmarks: new Map(names.map((n, k) => [n, String(pages[k])])) };
+  });
+
   const doc = new Document({
-    features: { updateFields: true },
+    ...(pages ? { pageNumbers } : { features: { updateFields: true } }),
     styles: {
       default: { document: { run: { font: FONT, size: BODY } } },
       paragraphStyles: [
@@ -201,6 +241,9 @@ async function build() {
         { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true,
           run: { font: FONT, size: 28, bold: true },
           paragraph: { spacing: { before: 280, after: 140 }, keepNext: true, outlineLevel: 1 } },
+        // contents entries: tight enough to keep the table of contents on one page
+        { id: "TOC1", name: "toc 1", basedOn: "Normal", next: "Normal", paragraph: { spacing: { before: 60, after: 20 } } },
+        { id: "TOC2", name: "toc 2", basedOn: "Normal", next: "Normal", paragraph: { spacing: { after: 20 }, indent: { left: 240 } } },
       ],
     },
     numbering: {
@@ -223,4 +266,7 @@ async function build() {
   console.log("wrote", OUT);
 }
 
-build().catch(e => { console.error(e); process.exit(1); });
+build(null).then(() => {
+  const pages = headingPages(OUT);
+  return pages && build(pages);
+}).catch(e => { console.error(e); process.exit(1); });

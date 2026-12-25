@@ -1,0 +1,8 @@
+自動接垃圾桶（嵌入式系統設計　期末專題）
+組員：114522125 陳彥璋、114527004 譚聲全
+
+Demo 影片（YouTube）：
+https://youtube.com/shorts/yT2sIFmzz-o
+
+程式碼（GitHub）：
+https://github.com/yenchangchen131/esp32-trash-catcher
