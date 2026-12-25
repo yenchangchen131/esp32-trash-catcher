@@ -152,17 +152,16 @@ async function build(pages) {
     } else body.push(c(l, 26, false, 0, 200));
   }
   body.push(new Paragraph({ children: [new PageBreak()] }));
-  body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 },
+  body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 80 },
     children: [new TextRun({ text: "目錄", font: FONT, size: 32, bold: true })] }));
   body.push(new TableOfContents("目錄", { hyperlink: true, headingStyleRange: "1-2" }));
-  body.push(new Paragraph({ children: [new PageBreak()] }));
 
   let firstH2 = true;
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
     if (l.startsWith("## ")) {
-      body.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: !firstH2 && /^[一二三四五六七八]、|^參考/.test(l.slice(3)),
+      body.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: firstH2 || /^[一二三四五六七八]、|^參考/.test(l.slice(3)),
         children: [new TextRun({ text: l.slice(3), font: FONT })] }));
       firstH2 = false; i++; continue;
     }
