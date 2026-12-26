@@ -1,4 +1,4 @@
-// 純 LLM 版的簡報：report/LLM_version/finalSlide_trashCan_LLM.pptx
+// 純 LLM 版的簡報：report/final_report/LLM_version/finalSlide_trashCan_LLM.pptx
 //
 // 內容照 report/scratch/finalReport_trashCan_LLM.md，改報告時這裡也要跟著改。
 // 參考影片的截圖和 GIF 在 report/reference_video/（README.md 有時間點）。
@@ -10,7 +10,7 @@ const sharp = require("sharp");
 const pptxgen = require("pptxgenjs");
 
 const ROOT = path.join(__dirname, "..");
-const OUT = process.argv[2] || path.join(ROOT, "report", "LLM_version", "finalSlide_trashCan_LLM.pptx");
+const OUT = process.argv[2] || path.join(ROOT, "report", "final_report", "LLM_version", "finalSlide_trashCan_LLM.pptx");
 const FIG = n => path.join(ROOT, "figures", n);
 
 const INK = "1F2933", MUTED = "5B6B82", FAINT = "8A94A6", LINE = "D0D5DD";
