@@ -29,6 +29,7 @@ const MONO_FONT = { ascii: MONO, hAnsi: MONO, cs: MONO, eastAsia: CJK };
 // font sizes (half-points) follow the MIAT report, report/finalReport_trashCan.docx
 const BODY = 26;            // 13 pt
 const PAGE_W = 11906, MARGIN = 1300, TEXT_W = PAGE_W - 2 * MARGIN;   // A4, DXA
+const PAGE = { size: { width: PAGE_W, height: 16838 }, margin: { top: 1300, bottom: 1300, left: MARGIN, right: MARGIN } };
 const HEAD_FILL = "E8EEF4", CODE_FILL = "F4F5F7", BORDER = "9AA5B1";
 
 // ---------- inline: **bold**, `code`, [text](url), <url> ----------
@@ -128,7 +129,7 @@ function headingPages(docx) {
     const k = pages.findIndex((ls, n) => n >= from && ls.includes(h));
     if (k < 0) throw new Error("heading not found in the PDF: " + h);
     from = k; return k + 1;
-  });
+  }).map((p, _, all) => p - all[0] + 1);   // the abstract is page 1, as in the MIAT report
 }
 
 async function build(pages) {
@@ -158,14 +159,14 @@ async function build(pages) {
     children: [new TextRun({ text: "目錄", font: FONT, size: 36, bold: true })] }));
   body.push(new TableOfContents("目錄", { hyperlink: true, headingStyleRange: "1-2" }));
 
-  let firstH2 = true;
+  const front = body.splice(0);   // cover and contents: their own section, without page numbers
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
     if (l.startsWith("## ")) {
-      body.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: firstH2 || /^[一二三四五六七八]、|^參考/.test(l.slice(3)),
+      body.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: /^[一二三四五六七八]、|^參考/.test(l.slice(3)),
         children: [new TextRun({ text: l.slice(3), font: FONT })] }));
-      firstH2 = false; i++; continue;
+      i++; continue;
     }
     if (l.startsWith("### ")) {
       body.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: l.slice(4), font: FONT })] }));
@@ -257,20 +258,21 @@ async function build(pages) {
           alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 480, hanging: 360 } } } }] })),
       ],
     },
-    sections: [{
-      properties: { page: { size: { width: PAGE_W, height: 16838 },
-                             margin: { top: 1300, bottom: 1300, left: MARGIN, right: MARGIN } } },
+    sections: [{ properties: { page: PAGE }, children: front }, {
+      properties: { page: { ...PAGE, pageNumbers: { start: 1 } } },
       footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER,
         children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 22 })] })] }) },
       children: body,
     }],
   });
-  // the empty paragraph that closes the contents field: 1 pt high, or it can spill onto a blank page
+  // the empty paragraphs that close the contents field and the section: 1 pt high, or they can spill onto a blank page
   const zip = await JSZip.loadAsync(await Packer.toBuffer(doc));
   const END = '<w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:sdtContent>';
+  const SECT = "<w:p><w:pPr><w:sectPr>", TINY = '<w:spacing w:line="20" w:lineRule="exact"/>';
   const xml = await zip.file("word/document.xml").async("string");
-  if (!xml.includes(END)) throw new Error("end of the contents field not found");
-  zip.file("word/document.xml", xml.replace(END, END.replace("<w:p>", '<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/></w:pPr>')));
+  if (!xml.includes(END) || !xml.includes(SECT)) throw new Error("end of the contents not found");
+  zip.file("word/document.xml", xml.replace(END, END.replace("<w:p>", `<w:p><w:pPr>${TINY}</w:pPr>`))
+    .replace(SECT, `<w:p><w:pPr>${TINY}<w:sectPr>`));
   fs.writeFileSync(OUT, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
   console.log("wrote", OUT);
 }
