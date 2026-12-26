@@ -1,4 +1,4 @@
-// 把純 LLM 版報告的 markdown 轉成 Word：report/finalReport_trashCan_LLM.md -> .docx
+// 把純 LLM 版報告的 markdown 轉成 Word：report/stratch/finalReport_trashCan_LLM.md -> report/LLM_version/finalReport_trashCan_LLM.docx
 //
 // 需要 npm 套件 docx、sharp（SVG 圖轉 PNG）。在任一個資料夾 `npm install docx sharp`，再
 //   NODE_PATH=<那個資料夾>/node_modules node tools/build_llm_report.js
@@ -20,13 +20,13 @@ const {
 } = require("docx");
 
 const ROOT = path.join(__dirname, "..");
-const SRC = path.join(ROOT, "report", "finalReport_trashCan_LLM.md");
-const OUT = process.argv[2] || path.join(ROOT, "report", "finalReport_trashCan_LLM.docx");
+const SRC = path.join(ROOT, "report", "stratch", "finalReport_trashCan_LLM.md");
+const OUT = process.argv[2] || path.join(ROOT, "report", "LLM_version", "finalReport_trashCan_LLM.docx");
 
 const LATIN = "Times New Roman", CJK = "BiauKaiTC Regular", MONO = "Consolas";
 const FONT = { ascii: LATIN, hAnsi: LATIN, cs: LATIN, eastAsia: CJK };
 const MONO_FONT = { ascii: MONO, hAnsi: MONO, cs: MONO, eastAsia: CJK };
-// font sizes (half-points) follow the MIAT report, report/finalReport_trashCan.docx
+// font sizes (half-points) follow the MIAT report, report/MIAT_version/finalReport_trashCan.docx
 const BODY = 26;            // 13 pt
 const PAGE_W = 11906, MARGIN = 1300, TEXT_W = PAGE_W - 2 * MARGIN;   // A4, DXA
 const PAGE = { size: { width: PAGE_W, height: 16838 }, margin: { top: 1300, bottom: 1300, left: MARGIN, right: MARGIN } };
