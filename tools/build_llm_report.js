@@ -197,11 +197,11 @@ async function build(pages) {
     const img = l.match(/^!\[[^\]]*\]\(([^)]+)\)/);
     if (img) { body.push(await image(img[1])); i++; continue; }
     if (/^表 \d+　/.test(l)) {
-      body.push(para(l, { align: AlignmentType.CENTER, bold: true, size: 22, before: 120, after: 80, keepNext: true }));
+      body.push(para("▼ " + l, { align: AlignmentType.CENTER, bold: true, size: 22, before: 120, after: 80, keepNext: true }));
       i++; continue;
     }
     if (/^圖 \d+　/.test(l)) {
-      body.push(para(l, { align: AlignmentType.CENTER, size: 22, after: 200 }));
+      body.push(para("▲ " + l, { align: AlignmentType.CENTER, size: 22, after: 200 }));
       i++; continue;
     }
     if (/^(- |\d+\. )/.test(l)) {
