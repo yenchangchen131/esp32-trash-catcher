@@ -12,20 +12,22 @@ const path = require("path");
 const os = require("os");
 const { execFileSync } = require("child_process");
 const sharp = require("sharp");
+const JSZip = require("jszip");   // comes with docx
 const {
   Document, Packer, Paragraph, TextRun, ExternalHyperlink, Table, TableRow, TableCell, ImageRun,
   HeadingLevel, AlignmentType, WidthType, BorderStyle, ShadingType, LevelFormat, PageBreak,
-  TableOfContents, Footer, PageNumber,
+  TableOfContents, Footer, PageNumber, LineRuleType,
 } = require("docx");
 
 const ROOT = path.join(__dirname, "..");
 const SRC = path.join(ROOT, "report", "finalReport_trashCan_LLM.md");
 const OUT = process.argv[2] || path.join(ROOT, "report", "finalReport_trashCan_LLM.docx");
 
-const LATIN = "Times New Roman", CJK = "BiauKaiTC Regular", MONO = "Menlo";
+const LATIN = "Times New Roman", CJK = "BiauKaiTC Regular", MONO = "Consolas";
 const FONT = { ascii: LATIN, hAnsi: LATIN, cs: LATIN, eastAsia: CJK };
 const MONO_FONT = { ascii: MONO, hAnsi: MONO, cs: MONO, eastAsia: CJK };
-const BODY = 24;            // 12 pt
+// font sizes (half-points) follow the MIAT report, report/finalReport_trashCan.docx
+const BODY = 26;            // 13 pt
 const PAGE_W = 11906, MARGIN = 1300, TEXT_W = PAGE_W - 2 * MARGIN;   // A4, DXA
 const HEAD_FILL = "E8EEF4", CODE_FILL = "F4F5F7", BORDER = "9AA5B1";
 
@@ -39,7 +41,7 @@ function inline(text, opts = {}) {
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(run(text.slice(last, m.index)));
     if (m[1]) out.push(run(m[1], { bold: true }));
-    else if (m[2]) out.push(new TextRun({ text: m[2], font: MONO_FONT, size: (opts.size || BODY) - 4 }));
+    else if (m[2]) out.push(new TextRun({ text: m[2], font: MONO_FONT, size: (opts.size || BODY) - 2 }));
     else if (m[3]) out.push(new ExternalHyperlink({ link: m[4],
       children: [run(m[3], { style: "Hyperlink" })] }));
     else if (m[5]) out.push(new ExternalHyperlink({ link: m[5],
@@ -66,10 +68,10 @@ function table(rows) {
   const want = [...Array(n)].map((_, j) => Math.min(50, Math.max(9, ...rows.map(r => len(r[j] || "")))));
   const sum = want.reduce((a, b) => a + b, 0);
   const widths = want.map(w => Math.floor(TEXT_W * w / sum));
-  // short columns get just their full width (140 DXA per half-width character plus the margins); the widest one absorbs it
+  // short columns get just their full width (147 DXA per half-width character plus the margins); the widest one absorbs it
   rows[0].forEach((_, j) => {
     const w = Math.max(...rows.map(r => len(r[j] || ""))), big = widths.indexOf(Math.max(...widths));
-    const need = 140 * w + 220;
+    const need = 147 * w + 220;
     if (j !== big && (w <= 3 || (w <= 13 && widths[j] < need))) { widths[big] -= need - widths[j]; widths[j] = need; }
   });
   widths[n - 1] += TEXT_W - widths.reduce((a, b) => a + b, 0);
@@ -84,7 +86,7 @@ function table(rows) {
         borders: { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder },
         shading: i === 0 ? { type: ShadingType.CLEAR, fill: HEAD_FILL, color: "auto" } : undefined,
         margins: { top: 40, bottom: 40, left: 90, right: 90 },
-        children: [new Paragraph({ children: inline(c, { size: 21, bold: i === 0 }),
+        children: [new Paragraph({ children: inline(c, { size: 22, bold: i === 0 }),
                                    spacing: { before: 0, after: 0, line: 300 } })],
       })),
     })),
@@ -141,19 +143,19 @@ async function build(pages) {
   const c = (text, size, bold, before, after) => new Paragraph({
     alignment: AlignmentType.CENTER, spacing: { before, after },
     children: [new TextRun({ text, font: FONT, size, bold })] });
-  body.push(c("嵌入式系統設計", 36, true, 2400, 200), c("期末專題報告", 30, false, 0, 1200),
-            c(title, 52, true, 0, 300), c(subtitle, 30, false, 0, 1800));
+  body.push(c("嵌入式系統設計", 44, true, 2400, 200), c("期末專題報告", 40, false, 0, 1200),
+            c(title, 60, true, 0, 300), c(subtitle, 32, false, 0, 1800));
   for (const l of cover.slice(2)) {
     if (l.startsWith("組員：")) {
       const names = l.replace("組員：", "").split("、");
-      body.push(c("組員：" + names[0], 26, false, 0, 80));
-      names.slice(1).forEach(n => body.push(c(n, 26, false, 0, 80)));
-      body.push(c("", 26, false, 0, 200));
-    } else body.push(c(l, 26, false, 0, 200));
+      body.push(c("組員：" + names[0], 32, false, 0, 80));
+      names.slice(1).forEach(n => body.push(c(n, 32, false, 0, 80)));
+      body.push(c("", 32, false, 0, 200));
+    } else body.push(c(l, 32, false, 0, 200));
   }
   body.push(new Paragraph({ children: [new PageBreak()] }));
-  body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 80 },
-    children: [new TextRun({ text: "目錄", font: FONT, size: 32, bold: true })] }));
+  body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 80, line: 460, lineRule: LineRuleType.EXACT },
+    children: [new TextRun({ text: "目錄", font: FONT, size: 36, bold: true })] }));
   body.push(new TableOfContents("目錄", { hyperlink: true, headingStyleRange: "1-2" }));
 
   let firstH2 = true;
@@ -177,7 +179,7 @@ async function build(pages) {
         shading: { type: ShadingType.CLEAR, fill: CODE_FILL, color: "auto" },
         spacing: { before: k ? 0 : 60, after: k === code.length - 1 ? 160 : 0, line: 260 },
         keepNext: k < code.length - 1, keepLines: true,
-        children: [new TextRun({ text: t || " ", font: MONO_FONT, size: 17 })] })));
+        children: [new TextRun({ text: t || " ", font: MONO_FONT, size: 18 })] })));
       continue;
     }
     if (l.startsWith("|")) {
@@ -235,14 +237,16 @@ async function build(pages) {
       default: { document: { run: { font: FONT, size: BODY } } },
       paragraphStyles: [
         { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true,
-          run: { font: FONT, size: 32, bold: true },
+          run: { font: FONT, size: 34, bold: true },
           paragraph: { spacing: { before: 360, after: 200 }, keepNext: true, outlineLevel: 0 } },
         { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true,
-          run: { font: FONT, size: 28, bold: true },
+          run: { font: FONT, size: 29, bold: true },
           paragraph: { spacing: { before: 280, after: 140 }, keepNext: true, outlineLevel: 1 } },
-        // contents entries: tight enough to keep the table of contents on one page
-        { id: "TOC1", name: "toc 1", basedOn: "Normal", next: "Normal", paragraph: { spacing: { before: 60, after: 20 } } },
-        { id: "TOC2", name: "toc 2", basedOn: "Normal", next: "Normal", paragraph: { spacing: { after: 20 }, indent: { left: 240 } } },
+        // contents entries: same settings in the MIAT report; the exact line height keeps the contents on one page
+        { id: "TOC1", name: "toc 1", basedOn: "Normal", next: "Normal", run: { size: 24 },
+          paragraph: { spacing: { before: 40, line: 280, lineRule: LineRuleType.EXACT } } },
+        { id: "TOC2", name: "toc 2", basedOn: "Normal", next: "Normal", run: { size: 24 },
+          paragraph: { spacing: { line: 280, lineRule: LineRuleType.EXACT }, indent: { left: 240 } } },
       ],
     },
     numbering: {
@@ -257,11 +261,17 @@ async function build(pages) {
       properties: { page: { size: { width: PAGE_W, height: 16838 },
                              margin: { top: 1300, bottom: 1300, left: MARGIN, right: MARGIN } } },
       footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER,
-        children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 20 })] })] }) },
+        children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 22 })] })] }) },
       children: body,
     }],
   });
-  fs.writeFileSync(OUT, await Packer.toBuffer(doc));
+  // the empty paragraph that closes the contents field: 1 pt high, or it can spill onto a blank page
+  const zip = await JSZip.loadAsync(await Packer.toBuffer(doc));
+  const END = '<w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:sdtContent>';
+  const xml = await zip.file("word/document.xml").async("string");
+  if (!xml.includes(END)) throw new Error("end of the contents field not found");
+  zip.file("word/document.xml", xml.replace(END, END.replace("<w:p>", '<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/></w:pPr>')));
+  fs.writeFileSync(OUT, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
   console.log("wrote", OUT);
 }
 
