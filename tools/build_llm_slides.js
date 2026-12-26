@@ -1,6 +1,6 @@
 // 純 LLM 版的簡報：report/LLM_version/finalSlide_trashCan_LLM.pptx
 //
-// 內容照 report/stratch/finalReport_trashCan_LLM.md，改報告時這裡也要跟著改。
+// 內容照 report/scratch/finalReport_trashCan_LLM.md，改報告時這裡也要跟著改。
 // 參考影片的截圖和 GIF 在 report/reference_video/（README.md 有時間點）。
 // 需要 npm 套件 pptxgenjs、sharp（SVG 圖轉 PNG）。在任一個資料夾 `npm install pptxgenjs sharp`，再
 //   NODE_PATH=<那個資料夾>/node_modules node tools/build_llm_slides.js

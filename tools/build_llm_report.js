@@ -1,4 +1,4 @@
-// 把純 LLM 版報告的 markdown 轉成 Word：report/stratch/finalReport_trashCan_LLM.md -> report/LLM_version/finalReport_trashCan_LLM.docx
+// 把純 LLM 版報告的 markdown 轉成 Word：report/scratch/finalReport_trashCan_LLM.md -> report/LLM_version/finalReport_trashCan_LLM.docx
 //
 // 需要 npm 套件 docx、sharp（SVG 圖轉 PNG）。在任一個資料夾 `npm install docx sharp`，再
 //   NODE_PATH=<那個資料夾>/node_modules node tools/build_llm_report.js
@@ -20,7 +20,7 @@ const {
 } = require("docx");
 
 const ROOT = path.join(__dirname, "..");
-const SRC = path.join(ROOT, "report", "stratch", "finalReport_trashCan_LLM.md");
+const SRC = path.join(ROOT, "report", "scratch", "finalReport_trashCan_LLM.md");
 const OUT = process.argv[2] || path.join(ROOT, "report", "LLM_version", "finalReport_trashCan_LLM.docx");
 
 const LATIN = "Times New Roman", CJK = "BiauKaiTC Regular", MONO = "Consolas";
